@@ -34,9 +34,25 @@ function initScanner() {
 
         html5QrcodeScanner.render(
             (decodedText) => {
-                try { deviceId = new URL(decodedText).searchParams.get('device_id') || decodedText; }
-                catch (e) { deviceId = decodedText; }
-                if (deviceId) { html5QrcodeScanner.clear().catch(() => {}); goToStep2(); }
+                // แยกรหัสหมวกออกจากข้อความที่สแกนได้ 2 กรณี:
+                // 1) เป็น URL ที่มี ?device_id=xxx ต่อท้าย -> ดึงค่า device_id ออกมา
+                // 2) เป็นข้อความล้วน (ไม่ใช่ URL) -> ใช้ข้อความทั้งหมดเป็นรหัสหมวกโดยตรง
+                let extractedId = null;
+                try {
+                    const url = new URL(decodedText);
+                    extractedId = url.searchParams.get('device_id');
+                } catch (e) {
+                    extractedId = decodedText.trim();
+                }
+
+                if (extractedId) {
+                    deviceId = extractedId;
+                    html5QrcodeScanner.clear().catch(() => {});
+                    goToStep2();
+                } else {
+                    // เป็น URL จริง แต่ไม่มีพารามิเตอร์ device_id -> อย่าใช้ URL ทั้งอันเป็นรหัสหมวก
+                    showCameraNotice('⚠️ QR นี้ไม่มีรหัสหมวกอยู่ในลิงก์ (ขาด device_id) กรุณาตรวจสอบ QR หรือกรอกรหัสด้วยตนเองด้านล่าง');
+                }
             },
             () => { /* ไม่พบ QR ในเฟรมนี้ ข้ามไปเรื่อยๆ ตามปกติ */ }
         );
